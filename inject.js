@@ -1673,13 +1673,35 @@ function snuResolveVariables(variableString){
     let encodedQuery = '';
     let doc = gsft ? gsft.contentWindow : window.top;
     if (typeof doc.g_form !== 'undefined') { //get sysid and tablename from classic form
-        tableName = doc.g_form.getTableName();
-        sysId = doc.g_form.getUniqueValue();
-        variableString = variableString.replace(/\$table/g, tableName);
-        variableString = variableString.replace(/\$sysid/g, sysId);
+        try {
+            tableName = doc.g_form.getTableName();
+            sysId = doc.g_form.getUniqueValue();
+            variableString = variableString.replace(/\$table/g, tableName);
+            variableString = variableString.replace(/\$sysid/g, sysId);
 
-        encodedQuery = doc.g_form.getParameter('sysparm_query') || doc.g_form.getParameter('sysparm_record_list');
-        variableString = variableString.replace(/\$encodedquery/g, encodedQuery);
+            encodedQuery = doc.g_form.getParameter('sysparm_query') || doc.g_form.getParameter('sysparm_record_list');
+            variableString = variableString.replace(/\$encodedquery/g, encodedQuery);
+        } catch (e) {
+            // Fallback for cases where g_form access might be restricted
+            // Try to extract from URL or other sources
+            let urlParams = new URLSearchParams(window.location.search);
+            tableName = urlParams.get('table') || '';
+            sysId = urlParams.get('sys_id') || '';
+            
+            // If still no table/sysid, try to extract from URL path
+            if (!tableName || !sysId) {
+                let pathParts = window.location.pathname.split('/');
+                let tableMatch = pathParts.find(part => part.includes('.do'));
+                if (tableMatch) {
+                    tableName = tableMatch.replace('.do', '').replace('_list', '');
+                }
+                sysId = urlParams.get('sys_id') || pathParts.find(part => /^[0-9a-f]{32}$/.test(part)) || '';
+            }
+            
+            variableString = variableString.replace(/\$table/g, tableName);
+            variableString = variableString.replace(/\$sysid/g, sysId);
+            variableString = variableString.replace(/\$encodedquery/g, encodedQuery);
+        }
     }
     else if (location.pathname == "/sys_report_template.do"){ //report
         let searchParams = new URLSearchParams(window.location.search);
